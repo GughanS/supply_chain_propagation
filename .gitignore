@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+*$py.class
+
+# PyTorch
+*.pt
+*.pth
+
+# Virtual environments
+venv/
+env/
+.env
+
+# Data and models
+data/raw/
+data/processed/
+data/checkpoints/
+
+# Logs and temp files
+logs/
+*.log
+*.txt
+.pytest_cache/

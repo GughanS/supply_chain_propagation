@@ -1,0 +1,129 @@
+# =============================================================================
+# Dynamic Supply Chain Risk Propagation — Central Configuration
+# =============================================================================
+
+project:
+  name: "supply_chain_gnn"
+  version: "2.0.0"
+  seed: 42
+
+paths:
+  data_raw: "data/raw"
+  data_processed: "data/processed"
+  checkpoints: "data/checkpoints"
+  reports: "data/reports"
+  logs: "logs"
+
+# ─── Graph ────────────────────────────────────────────────────────────────────
+graph:
+  num_suppliers: 20
+  num_warehouses: 8
+  num_customers: 12
+  edge_density: 0.35           # probability of edge between compatible node pairs
+  node_feature_dim: 8          # per-node feature vector length
+  edge_feature_dim: 4          # per-edge feature vector length
+  temporal_steps: 10           # T snapshots per simulation run
+
+# ─── Simulation ───────────────────────────────────────────────────────────────
+simulation:
+  num_scenarios: 200           # total training simulation runs
+  propagation_steps: 5         # cascade depth (BFS depth)
+  dampening_factor: 0.6        # risk decay each hop
+  risk_threshold: 0.5          # binary label boundary
+
+  # Event probability distributions
+  disruption_types:
+    supplier_failure:
+      probability: 0.15
+      severity_mean: 0.8
+      severity_std: 0.1
+      delay_lambda: 48          # Poisson λ for delay (hours)
+    transport_delay:
+      probability: 0.25
+      severity_mean: 0.5
+      severity_std: 0.15
+      delay_lambda: 24
+    demand_spike:
+      probability: 0.20
+      severity_mean: 0.4
+      severity_std: 0.12
+      delay_lambda: 12
+    port_strike:
+      probability: 0.10
+      severity_mean: 0.9
+      severity_std: 0.05
+      delay_lambda: 72
+    weather_event:
+      probability: 0.12
+      severity_mean: 0.6
+      severity_std: 0.2
+      delay_lambda: 36
+
+# ─── Temporal Features ────────────────────────────────────────────────────────
+temporal:
+  lag_steps: [1, 2, 3]        # lag feature offsets
+  rolling_windows: [3, 5]     # rolling average windows
+  ewm_span: 3                 # exponentially weighted mean span
+
+# ─── GAT Model ────────────────────────────────────────────────────────────────
+gat:
+  hidden_dim: 64
+  num_heads: 8
+  num_layers: 3
+  dropout: 0.3
+  output_dim: 1               # binary risk score per node
+
+# ─── Temporal GNN ─────────────────────────────────────────────────────────────
+temporal_gnn:
+  gat_hidden_dim: 64
+  gru_hidden_dim: 64
+  num_gat_heads: 4
+  num_gat_layers: 2
+  dropout: 0.3
+  output_dim: 1
+
+# ─── LSTM Baseline ────────────────────────────────────────────────────────────
+lstm:
+  hidden_dim: 128
+  num_layers: 2
+  dropout: 0.3
+  sequence_length: 10         # must match temporal_steps
+
+# ─── Random Forest ────────────────────────────────────────────────────────────
+random_forest:
+  n_estimators: 200
+  max_depth: 12
+  min_samples_split: 5
+  n_jobs: -1
+
+# ─── Training ─────────────────────────────────────────────────────────────────
+training:
+  epochs: 100
+  batch_size: 32
+  learning_rate: 0.001
+  weight_decay: 1.0e-4
+  patience: 15                # early stopping patience
+  lr_scheduler_step: 20
+  lr_scheduler_gamma: 0.5
+  val_split: 0.15
+  test_split: 0.15
+
+# ─── Business Impact ──────────────────────────────────────────────────────────
+business_impact:
+  base_delay_hours: 72        # max delay at risk=1.0
+  base_cost_per_hour: 5000    # USD per hour of delay
+  sla_threshold: 0.3          # risk above which SLA is degraded
+  sla_degradation_rate: 0.8   # max SLA degradation at risk=1.0
+
+# ─── API ──────────────────────────────────────────────────────────────────────
+api:
+  host: "0.0.0.0"
+  port: 8000
+  model_path: "data/checkpoints/gat_best.pt"
+  top_k_neighbors: 5          # top-k influential neighbors in explainability
+
+# ─── Dashboard ────────────────────────────────────────────────────────────────
+dashboard:
+  api_url: "http://localhost:8000"
+  default_timestep: 0
+  animation_delay_ms: 600
